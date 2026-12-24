@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>First buzz</title>
+<meta name="description" content="A live buzzer for game night. Enter your name, hit the button first, and your name takes over the screen.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;900&family=Montserrat:wght@600;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sun:#ffc91f;--ink:#1d1226;--red:#e5262b;--deep:#9c0f1c;--paper:#fffaf0;--bg:var(--sun);--fg:var(--ink)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:600 16px/1.45 Montserrat,Cairo,system-ui,sans-serif;transition:background .15s;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+body[data-look=win]{--bg:var(--red);--fg:#fff}
+body[data-look=lost]{--bg:var(--ink);--fg:#fff}
+body[data-look=out]{--bg:#cdbfae}
+h1,h2,p{margin:0}
+h1{font-weight:900;font-size:clamp(40px,11vw,76px);line-height:1.02;letter-spacing:-.02em}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:4px solid var(--fg);outline-offset:3px}
+main{min-height:100%;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.btn{min-height:54px;padding:12px 24px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-weight:900;font-size:18px}
+.btn.quiet{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 2px currentColor;font-weight:600;font-size:16px;min-height:46px;padding:8px 16px}
+body[data-look=lost] .btn:not(.quiet),body[data-look=win] .btn:not(.quiet){background:var(--sun);color:var(--ink)}
+input{width:100%;min-height:58px;padding:10px 18px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);color:var(--ink);font-size:20px}
+.start{max-width:460px;margin:auto;display:grid;gap:22px;align-content:center;min-height:calc(100dvh - 40px)}
+.start form{display:grid;gap:10px}
+.or{border:0;border-top:3px solid var(--ink);width:100%;margin:6px 0}
+.err{color:var(--deep);min-height:1.45em}
+/* the buzzer */
+.buzz{display:block;width:min(74vw,52dvh,440px);aspect-ratio:1;margin:auto;border:0;border-radius:50%;padding:0 0 7%;background:var(--ink);user-select:none;-webkit-user-select:none;box-shadow:0 14px 0 rgba(29,18,38,.22)}
+.buzz span{display:grid;place-items:center;width:86%;height:86%;margin:5% auto 0;border-radius:50%;color:#fff;font-weight:900;font-size:clamp(34px,10vw,62px);background:radial-gradient(circle at 36% 24%,#ff6a5c,var(--red) 48%,#c81a24);box-shadow:0 20px 0 var(--deep);transition:transform .05s,box-shadow .05s}
+.buzz:active span,.buzz.down span{transform:translateY(16px);box-shadow:0 4px 0 var(--deep)}
+.buzz:disabled{cursor:default}
+.buzz:disabled:not(.down) span{background:#8d8078;box-shadow:0 20px 0 #655a53}
+/* play */
+.play{display:grid;grid-template-rows:auto 1fr auto;gap:16px;min-height:100dvh}
+.top{display:flex;justify-content:space-between;gap:12px}
+.top b{font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stage{display:grid;gap:26px;align-content:center;justify-items:center;text-align:center;width:100%}
+.big{font-weight:900;font-size:clamp(28px,7vw,54px);line-height:1.1;overflow-wrap:anywhere}
+.name{font-weight:900;font-size:clamp(56px,15vw,170px);line-height:1.12;overflow-wrap:anywhere;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.5)}}
+.sub{max-width:34ch}
+/* host */
+.host{display:grid;gap:24px;align-content:start}
+.host .stage{min-height:46dvh}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.invite{display:flex;gap:18px;align-items:center;background:var(--paper);color:var(--ink);border-radius:20px;padding:16px}
+.qr{flex:0 0 132px;height:132px;background:#fff}.qr svg{display:block;width:100%;height:100%}
+.code{font-weight:900;font-size:36px;line-height:1.1;letter-spacing:.06em}
+.invite .btn{margin-top:10px;color:var(--ink)}
+h2{font-size:20px;font-weight:900;margin-bottom:10px}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+li{display:flex;align-items:center;gap:8px;max-width:100%;background:var(--paper);color:var(--ink);border-radius:12px;padding-inline-start:14px}
+li>span{overflow-wrap:anywhere}
+li small{font-size:13px}
+li.off{opacity:.55}li.sit>span{text-decoration:line-through}
+li button{width:44px;height:44px;border:0;background:none;font-size:20px}
+select{min-height:48px;border:2px solid currentColor;border-radius:12px;background:var(--paper);color:var(--ink);padding:8px 12px;max-width:100%}
+.rule{display:grid;gap:6px;justify-items:start;margin-top:20px}
+@media(min-width:900px){
+ .host{grid-template-columns:minmax(0,1fr) 380px;column-gap:48px;min-height:100dvh}
+ .host .top{grid-column:1/-1}.host .stage{min-height:78dvh}
+ .invite{flex-direction:column;align-items:stretch;text-align:center}.qr{flex:none;width:100%;height:auto;aspect-ratio:1}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+ <section id="home" class="start">
+  <h1>First buzz wins</h1>
+  <form id="hostForm">
+   <label for="hostName">Playing too? Add your name. Leave it empty to only run the game.</label>
+   <input id="hostName" maxlength="24" dir="auto" autocomplete="off" placeholder="Your name (optional)">
+   <button class="btn">Host a game</button>
+  </form>
+  <hr class="or">
+  <form id="codeForm">
+   <label for="codeIn">Have a game code?</label>
+   <input id="codeIn" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="Game code">
+   <button class="btn">Join</button>
+   <p class="err" id="codeErr" role="alert"></p>
+  </form>
+ </section>
+
+ <section id="join" class="start" hidden>
+  <h1>What’s your name?</h1>
+  <form id="nameForm">
+   <label for="nameIn">Everyone sees it when you buzz first.</label>
+   <input id="nameIn" maxlength="24" dir="auto" autocomplete="nickname" required>
+   <button class="btn" id="nameBtn">Enter the game</button>
+   <p class="err" id="joinMsg" role="status"></p>
+  </form>
+ </section>
+
+ <section id="game" hidden>
+  <div class="top"><b id="who" dir="auto"></b><span id="info"></span></div>
+  <div class="stage" id="stage">
+   <p class="big" id="line" role="status"></p>
+   <p class="name" id="winner" dir="auto" hidden></p>
+   <p class="sub" id="sub"></p>
+   <button class="buzz" id="buzz" type="button"><span id="buzzTxt">Buzz</span></button>
+   <div class="acts" id="acts">
+    <button class="btn" id="next">Start round 1</button>
+    <button class="btn quiet" id="redo">Redo this round</button>
+    <button class="btn quiet" id="allIn">Bring everyone back</button>
+   </div>
+  </div>
+  <aside id="side">
+   <div class="invite">
+    <div class="qr" id="qr"></div>
+    <div><p>Scan to join, or use code</p><p class="code" id="codeOut"></p>
+    <button class="btn quiet" id="copy" type="button">Copy link</button></div>
+   </div>
+   <div style="margin-top:24px"><h2 id="pTitle">Players</h2><ul id="players"></ul>
+   <div class="rule"><label for="mode">After buzzing first, a player sits out</label>
+    <select id="mode"><option value="next">the next round only</option><option value="game">the rest of the game</option></select></div>
+   </div>
+  </aside>
+ </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+// Two public relays run in parallel, so one being down does not stop a game.
+const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const PREFIX='first-buzz-v1/';
+const SETTLE=600; // ms the host waits for slower connections before naming the first buzz
+
+const $=i=>document.getElementById(i);
+const store=(s,k,v)=>{try{if(v===undefined)return JSON.parse(s.getItem(k));s.setItem(k,JSON.stringify(v))}catch{return null}};
+const rnd=(n,a='ABCDEFGHJKLMNPQRSTUVWXYZ')=>Array.from(crypto.getRandomValues(new Uint32Array(n)),x=>a[x%a.length]).join('');
+const clean=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,24);
+const q=new URLSearchParams(location.search);
+const base=location.origin+location.pathname;
+
+let role=null,code='',me='',S=null,links=[],gotState=0;
+
+/* ---------- relay ---------- */
+function connect(topics,onMsg){
+  links=RELAYS.map(u=>{
+    const c=mqtt.connect(u,{clientId:'fb_'+rnd(12),reconnectPeriod:1500,connectTimeout:8000,keepalive:20});
+    c.on('connect',()=>{c.subscribe(topics.map(t=>PREFIX+code+t));if(role==='host')publish();draw()});
+    c.on('message',(t,b)=>{let m;try{m=JSON.parse(b.toString())}catch{return}if(m&&typeof m==='object')onMsg(m)});
+    c.on('close',draw);c.on('error',()=>{});
+    return c;
+  });
+}
+const send=(topic,m)=>links.forEach(c=>c.connected&&c.publish(PREFIX+code+topic,JSON.stringify(m)));
+const online=()=>links.some(c=>c.connected);
+
+/* ---------- host: the only place the game is decided ---------- */
+const seen={};let bids=[],timer=0;
+function publish(){
+  S.v=Math.max(S.v+1,Date.now());
+  store(localStorage,'fb-host-'+code,S);
+  send('/state',S);
+}
+const commit=()=>{publish();draw()};
+const pl=id=>S.players.find(p=>p.id===id);
+
+function hostMsg(m){
+  const now=Date.now(),id=String(m.id||'');
+  if(!id)return;
+  if(m.t==='ping'){seen[id]=now;send('/to/'+id,{t:'pong',s:m.s,h:now});return}
+  if(m.t==='join'){
+    const name=clean(m.name);if(!name)return;
+    seen[id]=now;
+    if(pl(id))return publish();
+    const same=S.players.find(p=>p.name.toLowerCase()===name.toLowerCase());
+    if(same){
+      if(same.id===me||now-(seen[same.id]||0)<9000)return send('/to/'+id,{t:'taken'});
+      // Same person coming back on a new tab: keep their score and sit-out.
+      const old=same.id;same.id=id;S.out=S.out.map(x=>x===old?id:x);if(S.winner===old)S.winner=id;
+    }else if(S.players.length<100)S.players.push({id,name,wins:0});
+    return commit();
+  }
+  if(m.t==='buzz'){seen[id]=now;bid(id,m.rid,m.at)}
+}
+function bid(id,rid,at){
+  const now=Date.now();
+  if(S.phase!=='open'||rid!==S.rid||!pl(id)||S.out.includes(id)||bids.some(b=>b.id===id))return;
+  bids.push({id,at:Number.isFinite(at)?Math.min(now,Math.max(S.openAt,at)):now});
+  if(bids.length===1)timer=setTimeout(()=>{
+    const ok=bids.filter(b=>pl(b.id)).sort((a,b)=>a.at-b.at);bids=[];
+    if(!ok.length)return;
+    S.phase='won';S.winner=ok[0].id;pl(S.winner).wins++;
+    commit();ding();
+  },SETTLE);
+}
+function open(){clearTimeout(timer);bids=[];S.phase='open';S.winner=null;S.rid++;S.openAt=Date.now();commit()}
+function nextRound(){
+  if(S.phase!=='lobby'){
+    if(S.mode==='next')S.out=S.winner?[S.winner]:[];
+    else if(S.winner&&!S.out.includes(S.winner))S.out.push(S.winner);
+  }
+  S.round++;open();
+}
+function redo(){const w=S.winner&&pl(S.winner);if(w)w.wins--;open()}
+function kick(id){
+  S.players=S.players.filter(p=>p.id!==id);S.out=S.out.filter(x=>x!==id);
+  if(S.winner===id){S.winner=null;open()}else commit();
+}
+function startHost(c,name){
+  role='host';code=c;
+  S=store(localStorage,'fb-host-'+code);
+  me=store(localStorage,'fb-hostme-'+code)||'h'+rnd(10);store(localStorage,'fb-hostme-'+code,me);
+  if(!S){
+    S={v:0,phase:'lobby',round:0,rid:0,openAt:0,players:[],out:[],winner:null,mode:'next'};
+    if(name)S.players.push({id:me,name,wins:0});
+  }
+  history.replaceState(null,'','?host='+code);
+  const link=base+'?r='+code;
+  const g=qrcode(0,'M');g.addData(link);g.make();$('qr').innerHTML=g.createSvgTag({cellSize:4,margin:8,scalable:true});
+  $('codeOut').textContent=code;$('mode').value=S.mode;
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('copy').textContent='Copied'}catch{$('copy').textContent=link}setTimeout(()=>$('copy').textContent='Copy link',2500)};
+  connect(['/in'],hostMsg);
+  setInterval(()=>{publish();draw()},2000);
+  show('game');awake();draw();
+}
+
+/* ---------- player ---------- */
+let myName='',wanted=false,offset=null,bestRtt=1e9,pressed=0;
+function playerMsg(m){
+  if(m.t==='pong'){
+    const r=Date.now(),rtt=r-m.s;
+    if(rtt>=0&&rtt<=bestRtt){bestRtt=rtt;offset=m.h-(m.s+r)/2}
+    return;
+  }
+  if(m.t==='taken'){if(!inGame())$('joinMsg').textContent='That name is already in the game. Try another one.',wanted=false,$('nameBtn').disabled=false;return}
+  if(!Array.isArray(m.players)||!Array.isArray(m.out))return;
+  gotState=Date.now();
+  if(S&&m.v<=S.v)return;
+  const was=inGame();S=m;
+  if(inGame()){wanted=false;if(!was){show('game');awake()}}
+  else if(was){show('join');$('nameBtn').disabled=false;$('joinMsg').textContent='The host removed you. You can join again.'}
+  draw();
+}
+const inGame=()=>!!(S&&S.players.some(p=>p.id===me));
+const askJoin=()=>send('/in',{t:'join',id:me,name:myName});
+function startPlayer(c){
+  role='player';code=c;
+  me=store(sessionStorage,'fb-me-'+code)||'p'+rnd(12);store(sessionStorage,'fb-me-'+code,me);
+  history.replaceState(null,'','?r='+code);
+  $('nameIn').value=store(localStorage,'fb-name')||'';
+  connect(['/state','/to/'+me],playerMsg);
+  let n=0;
+  setInterval(()=>{
+    n++;
+    if(n<8||n%3===0)send('/in',{t:'ping',id:me,s:Date.now()});
+    if(wanted){askJoin();$('joinMsg').textContent=Date.now()-gotState>8000?'Waiting for the host’s screen. Check the code is '+code+'.':'Joining…'}
+    draw();
+  },1000);
+  show('join');
+}
+function press(){
+  if(!canBuzz())return;
+  pressed=S.rid;
+  try{navigator.vibrate?.(60)}catch{}
+  if(role==='host'){bid(me,S.rid,Date.now());return draw()}
+  const m={t:'buzz',id:me,rid:S.rid,at:offset===null?null:Date.now()+offset};
+  let tries=0;
+  (function go(){if(S.phase==='open'&&S.rid===m.rid&&tries++<20){send('/in',m);setTimeout(go,300)}})();
+  draw();
+}
+const canBuzz=()=>inGame()&&S.phase==='open'&&!S.out.includes(me)&&pressed!==S.rid;
+
+/* ---------- screen ---------- */
+function show(id){for(const s of['home','join','game'])$(s).hidden=s!==id}
+let lastWin='';
+function draw(){
+  if($('game').hidden||!S)return;
+  const host=role==='host',mine=inGame(),w=S.players.find(p=>p.id===S.winner),out=S.out.includes(me);
+  const live=S.players.filter(p=>!S.out.includes(p.id)),away=!host&&Date.now()-gotState>9000;
+  $('game').className=host?'host':'play';
+  $('side').hidden=$('acts').hidden=!host;
+  $('who').textContent=mine?S.players.find(p=>p.id===me).name:'Game '+code;
+  $('info').textContent=!online()?'Connecting…':away?'Host’s screen is away':S.round?'Round '+S.round:'';
+  let look='',line='',sub='';
+  if(S.phase==='lobby'){
+    line=host?(S.players.length?S.players.length+(S.players.length===1?' player is in':' players are in'):'Waiting for players'):'You’re in';
+    sub=host?'Start when everyone has joined.':'The button goes live when the host starts the round.';
+  }else if(S.phase==='open'){
+    if(!live.length){line='Nobody left to buzz';sub=host?'Bring everyone back, or start the next round.':'Waiting for the host.'}
+    else if(mine&&out){look='out';line='You sit this one out';sub=S.mode==='next'?'You buzzed first last round. You’re back in the next one.':'You’ve already buzzed first in this game.'}
+    else if(mine&&pressed===S.rid)line='Buzzed…';
+    else line=mine?'Hit it!':'Buzzers are live';
+  }else{
+    look=w&&w.id===me&&!host?'win':'lost';
+    line=w&&w.id===me?'You were first!':'First to buzz';
+    sub=S.mode==='next'?'Sits out the next round':'Out for the rest of the game';
+  }
+  document.body.dataset.look=look;
+  if($('line').textContent!==line)$('line').textContent=line;
+  $('sub').textContent=sub;$('sub').hidden=!sub;
+  $('winner').hidden=S.phase!=='won';
+  if($('winner').textContent!==(w?w.name:''))$('winner').textContent=w?w.name:'';
+  const b=$('buzz');
+  b.hidden=!mine||S.phase==='won'||(S.phase==='open'&&out)||(host&&S.phase==='lobby');
+  b.disabled=!canBuzz();b.classList.toggle('down',S.phase==='open'&&pressed===S.rid);
+  $('buzzTxt').textContent=S.phase==='lobby'?'Wait':'Buzz';
+  const key=S.phase==='won'?S.rid+'':'';
+  if(key&&key!==lastWin&&!host&&w&&w.id===me){ding();try{navigator.vibrate?.([80,40,200])}catch{}}
+  lastWin=key;
+  if(!host)return;
+  $('next').textContent=S.phase==='lobby'?'Start round 1':S.phase==='open'?'Skip to round '+(S.round+1):'Next round';
+  $('next').disabled=!S.players.length;
+  $('next').className='btn'+(S.phase==='open'&&live.length?' quiet':'');
+  $('redo').hidden=S.phase!=='won';
+  $('allIn').hidden=!(S.phase==='open'&&S.out.length);
+  $('pTitle').textContent='Players'+(S.players.length?' ('+S.players.length+')':'');
+  const sig=JSON.stringify([S.players,S.out,S.players.map(isOn)]);
+  if(sig===draw.sig)return;draw.sig=sig;
+  $('players').replaceChildren(...S.players.map(p=>{
+    const li=document.createElement('li'),n=document.createElement('span'),s=document.createElement('small'),x=document.createElement('button');
+    const sit=S.out.includes(p.id),on=isOn(p);
+    li.className=(on?'':'off ')+(sit?'sit':'');
+    n.dir='auto';n.textContent=p.name;
+    s.textContent=[p.wins?p.wins+(p.wins===1?' win':' wins'):'',sit?'sitting out':'',on?'':'offline'].filter(Boolean).join(', ');
+    x.textContent='×';x.type='button';x.setAttribute('aria-label','Remove '+p.name);x.onclick=()=>kick(p.id);
+    li.append(n,s,x);return li;
+  }));
+}
+const isOn=p=>p.id===me||Date.now()-(seen[p.id]||0)<10000;
+
+/* ---------- sound, wake lock, input ---------- */
+let ac;
+function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}}
+function ding(){
+  if(!ac)return;
+  [[196,0],[262,.13]].forEach(([f,d])=>{
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+d;
+    o.type='sawtooth';o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.5);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.5);
+  });
+}
+async function awake(){try{await navigator.wakeLock?.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&role&&!$('game').hidden)awake()});
+addEventListener('pointerdown',audio,true);
+$('buzz').addEventListener('pointerdown',e=>{e.preventDefault();press()});
+$('buzz').addEventListener('click',press);
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();audio();press()}});
+$('next').onclick=nextRound;$('redo').onclick=redo;
+$('allIn').onclick=()=>{S.out=[];commit()};
+$('mode').onchange=e=>{S.mode=e.target.value;commit()};
+$('hostForm').onsubmit=e=>{e.preventDefault();startHost(rnd(5),clean($('hostName').value))};
+$('codeForm').onsubmit=e=>{e.preventDefault();const c=$('codeIn').value.trim().toUpperCase();
+  if(/^[A-Z]{5}$/.test(c))startPlayer(c);else $('codeErr').textContent='A game code is 5 letters.'};
+$('nameForm').onsubmit=e=>{e.preventDefault();myName=clean($('nameIn').value);if(!myName)return;
+  store(localStorage,'fb-name',myName);wanted=true;$('nameBtn').disabled=true;$('joinMsg').textContent='Joining…';
+  gotState=gotState||Date.now();askJoin()};
+
+const h=(q.get('host')||'').toUpperCase(),r=(q.get('r')||'').toUpperCase();
+if(/^[A-Z]{5}$/.test(h)&&store(localStorage,'fb-host-'+h))startHost(h);
+else if(/^[A-Z]{5}$/.test(r))startPlayer(r);
+}
+</script>
+</body>
+</html>
