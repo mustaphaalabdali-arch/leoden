@@ -129,8 +129,8 @@ select{min-height:48px;border:2px solid currentColor;border-radius:12px;backgrou
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 {
-// Two public relays run in parallel, so one being down does not stop a game.
-const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+// Public relays run in parallel, so one being down or blocked does not stop a game.
+const RELAYS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://demo.tbmq.io:443/mqtt'];
 const PREFIX='first-buzz-v1/';
 const SETTLE=600; // ms the host waits for slower connections before naming the first buzz
 
@@ -146,7 +146,7 @@ let role=null,code='',me='',S=null,links=[],gotState=0;
 /* ---------- relay ---------- */
 function connect(topics,onMsg){
   links=RELAYS.map(u=>{
-    const c=mqtt.connect(u,{clientId:'fb_'+rnd(12),reconnectPeriod:1500,connectTimeout:8000,keepalive:20});
+    const c=mqtt.connect(u,{...(u.includes('tbmq')?{username:'demo'}:{}),clientId:'fb_'+rnd(12),reconnectPeriod:1500,connectTimeout:8000,keepalive:20});
     c.on('connect',()=>{c.subscribe(topics.map(t=>PREFIX+code+t));if(role==='host')publish();draw()});
     c.on('message',(t,b)=>{let m;try{m=JSON.parse(b.toString())}catch{return}if(m&&typeof m==='object')onMsg(m)});
     c.on('close',draw);c.on('error',()=>{});
